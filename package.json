@@ -1,0 +1,13 @@
+{
+  "name": "md-trace-project",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n server,viewer -c blue,green \"cd server && ./node_modules/.bin/tsx src/index.ts\" \"cd viewer && ./node_modules/.bin/vite\"",
+    "dev:server": "cd server && ./node_modules/.bin/tsx src/index.ts",
+    "dev:viewer": "cd viewer && ./node_modules/.bin/vite"
+  },
+  "dependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
