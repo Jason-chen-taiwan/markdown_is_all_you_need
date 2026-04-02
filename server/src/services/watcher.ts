@@ -40,6 +40,7 @@ export function createWatcher(workspacePath: string, storage: StorageAdapter) {
   });
 
   return {
+    broadcast,
     attachWebSocket(server: Server) {
       wss = new WebSocketServer({ server, path: '/ws' });
       wss.on('connection', (ws) => {

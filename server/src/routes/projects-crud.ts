@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { eq, and } from 'drizzle-orm';
 import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { getDb, schema } from '../db/index.js';
+import { syncProject } from '../services/gitSync.js';
 
 export function createProjectsCrudRoutes(): Router {
   const router = Router();
@@ -166,11 +167,31 @@ export function createProjectsCrudRoutes(): Router {
 
   /**
    * POST /api/projects/:id/sync — Manual sync from repo
-   * (Phase 3: will trigger git pull + md file sync)
    */
-  router.post('/:id/sync', async (_req, res) => {
-    // TODO: Phase 3 — Git sync implementation
-    res.status(501).json({ error: 'Sync not yet implemented' });
+  router.post('/:id/sync', async (req: AuthRequest, res) => {
+    try {
+      const db = getDb();
+      const project = await db.query.projects.findFirst({
+        where: eq(schema.projects.id, req.params.id),
+      });
+
+      if (!project) return res.status(404).json({ error: 'Project not found' });
+
+      // Verify user has access
+      const membership = await db.query.orgMembers.findFirst({
+        where: and(
+          eq(schema.orgMembers.orgId, project.orgId),
+          eq(schema.orgMembers.userId, req.user!.id)
+        ),
+      });
+      if (!membership) return res.status(403).json({ error: 'Access denied' });
+
+      const result = await syncProject(req.params.id);
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('Sync error:', err);
+      res.status(500).json({ error: (err as Error).message });
+    }
   });
 
   return router;

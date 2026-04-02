@@ -142,6 +142,10 @@ export class ProjectScanner {
       bugsByStatus,
       bugsBySeverity,
       overallProgress: components.length > 0 ? Math.round(totalProgress / components.length) : 0,
+      totalTasks: 0,
+      tasksByStatus: {},
+      tasksByType: {},
+      tasksByPriority: {},
     };
   }
 }

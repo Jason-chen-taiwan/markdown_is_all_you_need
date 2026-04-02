@@ -140,6 +140,118 @@ export const projectMeta = pgTable(
   }
 );
 
+// --- Cached Tasks ---
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+    taskId: varchar('task_id', { length: 255 }).notNull(),
+    title: varchar('title', { length: 500 }).notNull(),
+    type: varchar('type', { length: 50 }).notNull(),
+    status: varchar('status', { length: 50 }).notNull(),
+    priority: varchar('priority', { length: 20 }).notNull(),
+    epic: varchar('epic', { length: 255 }),
+    parent: varchar('parent', { length: 255 }),
+    severity: varchar('severity', { length: 20 }),
+    assignee: varchar('assignee', { length: 255 }),
+    reporter: varchar('reporter', { length: 255 }),
+    sprint: varchar('sprint', { length: 255 }),
+    estimate: integer('estimate'),
+    labels: jsonb('labels').$type<string[]>(),
+    component: varchar('component', { length: 255 }),
+    blockedBy: jsonb('blocked_by').$type<string[]>(),
+    blocks: jsonb('blocks').$type<string[]>(),
+    dueDate: varchar('due_date', { length: 50 }),
+    prUrl: text('pr_url'),
+    resolved: varchar('resolved', { length: 50 }),
+    body: text('body'),
+    filePath: varchar('file_path', { length: 500 }),
+    created: varchar('created', { length: 50 }),
+    updated: varchar('updated', { length: 50 }),
+    syncedAt: timestamp('synced_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('task_project_id_unique').on(table.projectId, table.taskId),
+    index('task_project_idx').on(table.projectId),
+    index('task_sprint_idx').on(table.projectId, table.sprint),
+    index('task_epic_idx').on(table.projectId, table.epic),
+    index('task_status_idx').on(table.projectId, table.status),
+  ]
+);
+
+// --- Cached Epics ---
+
+export const epics = pgTable(
+  'epics',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+    epicId: varchar('epic_id', { length: 255 }).notNull(),
+    title: varchar('title', { length: 500 }).notNull(),
+    status: varchar('status', { length: 50 }).notNull(),
+    owner: varchar('owner', { length: 255 }),
+    targetDate: varchar('target_date', { length: 50 }),
+    labels: jsonb('labels').$type<string[]>(),
+    body: text('body'),
+    filePath: varchar('file_path', { length: 500 }),
+    created: varchar('created', { length: 50 }),
+    updated: varchar('updated', { length: 50 }),
+    syncedAt: timestamp('synced_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('epic_project_id_unique').on(table.projectId, table.epicId),
+    index('epic_project_idx').on(table.projectId),
+  ]
+);
+
+// --- Cached Sprints ---
+
+export const sprints = pgTable(
+  'sprints',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+    sprintId: varchar('sprint_id', { length: 255 }).notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    status: varchar('status', { length: 50 }).notNull(),
+    startDate: varchar('start_date', { length: 50 }),
+    endDate: varchar('end_date', { length: 50 }),
+    goal: text('goal'),
+    velocityPlanned: integer('velocity_planned'),
+    velocityCompleted: integer('velocity_completed'),
+    body: text('body'),
+    filePath: varchar('file_path', { length: 500 }),
+    created: varchar('created', { length: 50 }),
+    syncedAt: timestamp('synced_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('sprint_project_id_unique').on(table.projectId, table.sprintId),
+    index('sprint_project_idx').on(table.projectId),
+  ]
+);
+
+// --- Cached Workflows ---
+
+export const workflows = pgTable(
+  'workflows',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+    workflowId: varchar('workflow_id', { length: 255 }).notNull(),
+    name: varchar('name', { length: 255 }).notNull(),
+    appliesTo: jsonb('applies_to').$type<string[]>().notNull(),
+    states: jsonb('states').$type<Array<{ id: string; name: string; category: string }>>().notNull(),
+    transitions: jsonb('transitions').$type<Array<{ from: string; to: string[] }>>().notNull(),
+    syncedAt: timestamp('synced_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('workflow_project_id_unique').on(table.projectId, table.workflowId),
+    index('workflow_project_idx').on(table.projectId),
+  ]
+);
+
 // --- Analysis Jobs ---
 
 export const analysisJobs = pgTable(

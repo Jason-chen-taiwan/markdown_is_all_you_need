@@ -131,12 +131,176 @@ export interface ProjectStats {
   bugsByStatus: Record<string, number>;
   bugsBySeverity: Record<string, number>;
   overallProgress: number;
+  totalTasks: number;
+  tasksByStatus: Record<string, number>;
+  tasksByType: Record<string, number>;
+  tasksByPriority: Record<string, number>;
+}
+
+// Task types
+export type TaskType = 'task' | 'bug' | 'story' | 'subtask' | 'improvement';
+export type TaskStatus = 'backlog' | 'todo' | 'in-progress' | 'review' | 'done' | 'cancelled';
+export type Priority = 'critical' | 'high' | 'medium' | 'low';
+
+export interface Comment {
+  author: string;
+  timestamp: string;
+  body: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  type: TaskType;
+  status: TaskStatus;
+  priority: Priority;
+  epic?: string;
+  parent?: string | null;
+  severity?: string;
+  assignee?: string;
+  reporter?: string;
+  sprint?: string;
+  estimate?: number;
+  labels?: string[];
+  component?: string;
+  blocked_by?: string[];
+  blocks?: string[];
+  due_date?: string;
+  pr_url?: string;
+  created?: string;
+  updated?: string;
+  resolved?: string | null;
+}
+
+export interface TaskDetail extends Task {
+  body: string;
+  filePath: string;
+  comments: Comment[];
+}
+
+export interface Epic {
+  id: string;
+  title: string;
+  status: 'not-started' | 'in-progress' | 'done';
+  owner?: string;
+  target_date?: string;
+  labels?: string[];
+  created?: string;
+  updated?: string;
+  totalTasks?: number;
+  doneTasks?: number;
+}
+
+export interface EpicDetail extends Epic {
+  body: string;
+  filePath: string;
+}
+
+export interface Sprint {
+  id: string;
+  name: string;
+  status: 'planning' | 'active' | 'completed' | 'cancelled';
+  start_date?: string;
+  end_date?: string;
+  goal?: string;
+  velocity_planned?: number;
+  velocity_completed?: number;
+  created?: string;
+  totalTasks?: number;
+  doneTasks?: number;
+  totalPoints?: number;
+  donePoints?: number;
+}
+
+export interface SprintDetail extends Sprint {
+  body: string;
+  filePath: string;
+}
+
+export interface WorkflowState {
+  id: string;
+  name: string;
+  category: 'todo' | 'in-progress' | 'done';
+}
+
+export interface WorkflowTransition {
+  from: string;
+  to: string[];
+}
+
+export interface WorkflowDef {
+  id: string;
+  name: string;
+  applies_to: TaskType[];
+  states: WorkflowState[];
+  transitions: WorkflowTransition[];
+}
+
+export interface TaskFilters {
+  status?: string;
+  type?: string;
+  assignee?: string;
+  sprint?: string;
+  epic?: string;
+  component?: string;
+  priority?: string;
+  labels?: string;
+}
+
+export interface AiAnalysisResult {
+  risks: string[];
+  suggestedPriority: string;
+  priorityReason: string;
+  subtasks: Array<{ title: string; type: string; estimate?: number }>;
+  notes: string;
+}
+
+export interface AiTriageResult {
+  id: string;
+  suggestedPriority: string;
+  suggestedSprint: string | null;
+  estimateHint: number;
+  notes: string;
+}
+
+export interface SearchResult {
+  id: string;
+  title: string;
+  type: 'task' | 'epic' | 'sprint' | 'component' | 'bug';
+  status?: string;
+  excerpt?: string;
+}
+
+export interface CreateTaskInput {
+  title: string;
+  type?: string;
+  priority?: string;
+  assignee?: string;
+  sprint?: string;
+  epic?: string;
+  component?: string;
+  labels?: string[];
+  description?: string;
 }
 
 export interface HealthCheck {
   status: string;
   storage: string;
   workspace?: string;
+}
+
+export type ActivityAction = 'created' | 'updated' | 'deleted' | 'commented' | 'status_changed';
+export type ActivityEntityType = 'task' | 'epic' | 'sprint' | 'component' | 'bug';
+
+export interface ActivityEvent {
+  id: string;
+  action: ActivityAction;
+  entityType: ActivityEntityType;
+  entityId: string;
+  entityTitle: string;
+  actor?: string;
+  detail?: string;
+  timestamp: string;
 }
 
 // SaaS types
@@ -167,6 +331,52 @@ export const api = {
   getBug: (id: string) => fetchJSON<BugDetail>(`/bugs/${id}`),
   updateBug: (id: string, data: Record<string, unknown>) =>
     putJSON<BugDetail>(`/bugs/${id}`, data),
+
+  // Tasks
+  getTaskLabels: () => fetchJSON<string[]>('/tasks/labels'),
+  getTasks: (filters?: TaskFilters) => {
+    const params = filters ? '?' + new URLSearchParams(filters as Record<string, string>).toString() : '';
+    return fetchJSON<Task[]>(`/tasks${params}`);
+  },
+  getTask: (id: string) => fetchJSON<TaskDetail>(`/tasks/${id}`),
+  createTask: (data: CreateTaskInput) => postJSON<TaskDetail>('/tasks', data as unknown as Record<string, unknown>),
+  updateTask: (id: string, data: Record<string, unknown>) => putJSON<TaskDetail>(`/tasks/${id}`, data),
+  deleteTask: (id: string) => deleteJSON<{ ok: boolean }>(`/tasks/${id}`),
+  addComment: (id: string, author: string, body: string) =>
+    postJSON<TaskDetail>(`/tasks/${id}/comments`, { author, body }),
+
+  // Epics
+  getEpics: () => fetchJSON<Epic[]>('/epics'),
+  getEpic: (id: string) => fetchJSON<EpicDetail>(`/epics/${id}`),
+  createEpic: (data: Record<string, unknown>) => postJSON<EpicDetail>('/epics', data),
+  updateEpic: (id: string, data: Record<string, unknown>) => putJSON<EpicDetail>(`/epics/${id}`, data),
+
+  // Sprints
+  getSprints: () => fetchJSON<Sprint[]>('/sprints'),
+  getSprint: (id: string) => fetchJSON<SprintDetail>(`/sprints/${id}`),
+  createSprint: (data: Record<string, unknown>) => postJSON<SprintDetail>('/sprints', data),
+  updateSprint: (id: string, data: Record<string, unknown>) => putJSON<SprintDetail>(`/sprints/${id}`, data),
+
+  // Workflows
+  getWorkflows: () => fetchJSON<WorkflowDef[]>('/workflows'),
+
+  // AI
+  aiTriage: (taskIds?: string[]) =>
+    postJSON<{ results: AiTriageResult[] }>('/ai/triage', taskIds ? { taskIds } : {}),
+  aiSprintPlan: (sprintId: string, goal?: string) =>
+    postJSON<{ recommended: string[]; totalEstimate: number; reasoning: string }>(
+      '/ai/sprint-plan', { sprintId, goal }
+    ),
+
+  // Activity
+  getActivity: (limit = 50) => fetchJSON<ActivityEvent[]>(`/activity?limit=${limit}`),
+
+  // Search
+  search: (q: string, types?: string[]) => {
+    const params = new URLSearchParams({ q });
+    if (types?.length) params.set('type', types.join(','));
+    return fetchJSON<SearchResult[]>(`/search?${params}`);
+  },
 };
 
 // API functions — SaaS only (auth required)
